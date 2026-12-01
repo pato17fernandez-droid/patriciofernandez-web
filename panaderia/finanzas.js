@@ -17,9 +17,14 @@
   }
 
   function systemMonth(){return new Date().toISOString().slice(0,7)}
+  function previousMonth(ym){
+    const [y,m]=ym.split('-').map(Number);
+    const d=new Date(y,m-2,1);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  }
   function periods(){
     const vals=finance.movements.map(x=>x.period).filter(Boolean);
-    vals.push(systemMonth());
+    vals.push(systemMonth(),previousMonth(systemMonth()));
     return [...new Set(vals)].sort().reverse();
   }
   function currentPeriod(){return q('financeMonthFilter')?.value||localStorage.getItem('panaderiaFinanceMonth')||systemMonth()}
@@ -107,6 +112,7 @@
     box.querySelectorAll('[data-fin-month]').forEach(btn=>btn.addEventListener('click',()=>{
       sel.value=btn.dataset.finMonth;
       localStorage.setItem('panaderiaFinanceMonth',btn.dataset.finMonth);
+      localStorage.setItem('panaderiaFinanceMonthManual','1');
       render();
     }));
   }
@@ -115,11 +121,18 @@
     const sel=q('financeMonthFilter');
     if(sel){
       const all=periods(),saved=localStorage.getItem('panaderiaFinanceMonth');
-      let chosen=sel.value||saved||systemMonth();
-      if(saved&&saved<systemMonth()&&!finance.movements.some(x=>x.period===systemMonth()))chosen=systemMonth();
+      const manual=localStorage.getItem('panaderiaFinanceMonthManual')==='1';
+      const current=systemMonth();
+      const currentHasData=finance.movements.some(x=>x.period===current);
+      const movementPeriods=[...new Set(finance.movements.map(x=>x.period).filter(Boolean))].sort().reverse();
+      let chosen=sel.value||saved||current;
+      if(!manual&&(!currentHasData||chosen===current)){
+        chosen=movementPeriods[0]||previousMonth(current);
+      }
+      if(!all.includes(chosen))chosen=movementPeriods[0]||previousMonth(current);
       sel.innerHTML=all.map(p=>`<option value="${p}" ${p===chosen?'selected':''}>${safe(labelMonth(p))}</option>`).join('');
-      if(all.includes(chosen))sel.value=chosen;else sel.value=all[0]||systemMonth();
-      localStorage.setItem('panaderiaFinanceMonth',sel.value);
+      sel.value=chosen;
+      localStorage.setItem('panaderiaFinanceMonth',chosen);
     }
     renderMonthTabs();
     renderWeekFilter();
@@ -413,7 +426,7 @@
   }
 
   function bind(){
-    q('financeMonthFilter')?.addEventListener('change',e=>{localStorage.setItem('panaderiaFinanceMonth',e.target.value);render()});
+    q('financeMonthFilter')?.addEventListener('change',e=>{localStorage.setItem('panaderiaFinanceMonth',e.target.value);localStorage.setItem('panaderiaFinanceMonthManual','1');render()});
     q('financeSearch')?.addEventListener('input',render);
     q('financeTypeFilter')?.addEventListener('change',render);
     q('financeAccountFilter')?.addEventListener('change',render);
